@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arambh — Connection Lost</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: #0a0a0c;
+        color: #fcfbf7;
+        font-family: 'Cinzel', system-ui, -apple-system, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        text-align: center;
+      }
+      .card {
+        background: rgba(20, 20, 24, 0.9);
+        border: 1px solid rgba(200, 164, 94, 0.3);
+        border-radius: 16px;
+        padding: 40px 32px;
+        max-width: 440px;
+        box-shadow: 0 0 40px rgba(200, 164, 94, 0.1);
+      }
+      .logo {
+        font-size: 40px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 24px;
+        color: #c8a45e;
+        margin: 0 0 12px 0;
+      }
+      p {
+        font-size: 14px;
+        color: #9ca3af;
+        line-height: 1.6;
+        margin-bottom: 24px;
+      }
+      .btn {
+        display: inline-block;
+        background: #c8a45e;
+        color: #0a0a0c;
+        padding: 12px 24px;
+        font-weight: bold;
+        border-radius: 8px;
+        text-decoration: none;
+        text-transform: uppercase;
+        font-size: 12px;
+        letter-spacing: 1px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="logo">⚔️</div>
+      <h1>Realm Connection Lost</h1>
+      <p>Your internet connection has dropped. You can continue reading your previously loaded Python lessons, or reconnect to sync your XP.</p>
+      <a href="/" class="btn" onclick="window.location.reload(); return false;">Retry Connection</a>
+    </div>
+  </body>
+</html>

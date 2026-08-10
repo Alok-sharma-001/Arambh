@@ -40,6 +40,8 @@ const BossBattleRouter = lazy(() => import('./features/boss/BossBattleRouter'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const PlacementTest = lazy(() => import('./pages/PlacementTest'));
 const CertificatePage = lazy(() => import('./pages/CertificatePage'));
+const PublicProfile = lazy(() => import('./pages/PublicProfile'));
+
 
 // Initialize the event triggers (achievements, artifacts, quests)
 TriggerEngine.initialize();
@@ -176,6 +178,8 @@ function App() {
                 <Route path="/placement-test" element={<PrivateRoute><PlacementTest /></PrivateRoute>} />
                 <Route path="/certificate" element={<PrivateRoute><CertificatePage /></PrivateRoute>} />
                 <Route path="/certificate/verify/:certId" element={<CertificatePage />} />
+                <Route path="/u/:username" element={<PublicProfile />} />
+
 
                 {/* Legacy Map Redirections */}
                 <Route path="/map" element={<Navigate to="/world-map" replace />} />

@@ -4,9 +4,14 @@
   "description": "Master Python through an immersive dark-fantasy RPG with line-by-line visual memory debugging.",
   "icons": [
     {
-      "src": "vite.svg",
-      "type": "image/svg+xml",
-      "sizes": "192x192 512x512"
+      "src": "/icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
     }
   ],
   "start_url": "/",

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Award, ShieldCheck, Printer, Share2, Sparkles, ArrowLeft } from 'lucide-react';
+import { Download, Award, ShieldCheck, Printer, Share2, Sparkles, ArrowLeft } from 'lucide-react';
 import { certificatesApi, CertificateData } from '../services/certificatesApi';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 export default function CertificatePage() {
   const { certId } = useParams<{ certId?: string }>();
@@ -9,6 +11,7 @@ export default function CertificatePage() {
   const [cert, setCert] = useState<CertificateData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
+  const [downloading, setDownloading] = useState<boolean>(false);
 
   useEffect(() => {
     fetchCert();
@@ -33,6 +36,25 @@ export default function CertificatePage() {
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownloadPDF = async () => {
+    const el = document.getElementById('certificate-frame');
+    if (!el) return;
+    try {
+      setDownloading(true);
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('landscape', 'pt', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`Arambh-Certificate-${cert?.certificate_id || 'Python'}.pdf`);
+    } catch (e) {
+      console.error('PDF generation failed:', e);
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const handleShare = () => {
@@ -92,17 +114,26 @@ export default function CertificatePage() {
             {copied ? 'Link Copied!' : 'Share Certificate'}
           </button>
           <button
+            onClick={handleDownloadPDF}
+            disabled={downloading}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#c8a45e] hover:bg-[#b8944e] text-[#0a0a0c] text-xs font-bold transition-all shadow-lg shadow-[#c8a45e]/20 disabled:opacity-50"
+          >
+            <Download size={14} />
+            {downloading ? 'Generating PDF...' : 'Download PDF'}
+          </button>
+          <button
             onClick={handlePrint}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#c8a45e] hover:bg-[#b8944e] text-[#0a0a0c] text-xs font-bold transition-all shadow-lg shadow-[#c8a45e]/20"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 text-xs font-semibold transition-all"
           >
             <Printer size={14} />
-            Print / Save PDF
+            Print
           </button>
         </div>
       </div>
 
       {/* Certificate Frame */}
-      <div className="max-w-4xl mx-auto bg-[#12131a] border-4 border-[#c8a45e] rounded-3xl p-8 md:p-16 relative shadow-2xl overflow-hidden print:border-8 print:border-[#c8a45e] print:shadow-none print:bg-white">
+      <div id="certificate-frame" className="max-w-4xl mx-auto bg-[#12131a] border-4 border-[#c8a45e] rounded-3xl p-8 md:p-16 relative shadow-2xl overflow-hidden print:border-8 print:border-[#c8a45e] print:shadow-none print:bg-white">
+
         {/* Background Emblem */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-5 pointer-events-none print:opacity-10">
           <Award className="w-[500px] h-[500px] text-[#c8a45e]" />

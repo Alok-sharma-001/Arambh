@@ -389,3 +389,31 @@ def process_placement_test(
         inventory=current_user.inventory
     )
 
+
+@router.get("/profile/{username}")
+def get_public_profile(username: str, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.username == username).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Player profile not found")
+    
+    stats = user.stats
+    total_xp = stats.total_xp if stats else 0
+    level = stats.current_level if stats else 1
+    rank = stats.rank if stats else "Novice"
+    streak = stats.streak_days if stats else 0
+    player_class = stats.player_class if stats else "Pyromancer"
+
+    inventory = [{"item_id": i.item_id, "acquired_at": i.acquired_at.isoformat() if i.acquired_at else None} for i in user.inventory]
+
+    return {
+        "username": user.username,
+        "player_class": player_class,
+        "total_xp": total_xp,
+        "level": level,
+        "rank": rank,
+        "streak_days": streak,
+        "inventory": inventory,
+        "created_at": user.created_at.isoformat() if user.created_at else None
+    }
+
+
