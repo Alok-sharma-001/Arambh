@@ -3,6 +3,8 @@ import { Sparkles, X, Send, Loader2, RefreshCw, Terminal, BookOpen, AlertTriangl
 import { mentorApi, MentorMessage } from '../../services/mentorApi';
 import { MentorBubble } from './MentorBubble';
 import { useProgressionStore } from '../../store/progressionStore';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { MentorFallback } from '../ui/ComponentFallbacks';
 
 interface MentorChatPanelProps {
   conceptId?: string;
@@ -10,7 +12,7 @@ interface MentorChatPanelProps {
   getCodeSnapshot?: () => string;
 }
 
-export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
+const MentorChatPanelInner: React.FC<MentorChatPanelProps> = ({
   conceptId,
   lessonId,
   getCodeSnapshot,
@@ -307,3 +309,9 @@ export const MentorChatPanel: React.FC<MentorChatPanelProps> = ({
     </>
   );
 };
+
+export const MentorChatPanel: React.FC<MentorChatPanelProps> = (props) => (
+  <ErrorBoundary fallback={<MentorFallback />}>
+    <MentorChatPanelInner {...props} />
+  </ErrorBoundary>
+);

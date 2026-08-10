@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import * as monaco from 'monaco-editor';
+import type * as monaco from 'monaco-editor';
 
 interface LineExecutionHighlighterProps {
   editor: monaco.editor.IStandaloneCodeEditor | null;
@@ -17,9 +17,28 @@ export const LineExecutionHighlighter: React.FC<LineExecutionHighlighterProps> =
       return;
     }
 
+    // Get Monaco runtime from the editor's model to avoid static import of the full monaco-editor bundle
+    const monacoModule = (window as any).monaco;
+    const RangeClass = monacoModule?.Range;
+
+    if (!RangeClass) {
+      // Fallback: use editor API directly without Range constructor
+      decorationsRef.current = editor.deltaDecorations(decorationsRef.current, [
+        {
+          range: { startLineNumber: lineNumber, startColumn: 1, endLineNumber: lineNumber, endColumn: 1 },
+          options: {
+            isWholeLine: true,
+            className: 'active-execution-line',
+            glyphMarginClassName: 'active-execution-glyph',
+          }
+        }
+      ]);
+      return;
+    }
+
     const newDecorations: monaco.editor.IModelDeltaDecoration[] = [
       {
-        range: new monaco.Range(lineNumber, 1, lineNumber, 1),
+        range: new RangeClass(lineNumber, 1, lineNumber, 1),
         options: {
           isWholeLine: true,
           className: 'active-execution-line',

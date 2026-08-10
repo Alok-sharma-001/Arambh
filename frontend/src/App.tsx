@@ -33,7 +33,6 @@ const LessonPage = lazy(() => import('./pages/LessonPage'));
 const LessonChallengePage = lazy(() => import('./pages/LessonChallengePage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
 const ArtifactsPage = lazy(() => import('./pages/ArtifactsPage'));
-const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'));
 const MemoryVaultPage = lazy(() => import('./pages/MemoryVaultPage'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 const BetaFeedbackPage = lazy(() => import('./pages/BetaFeedbackPage'));
@@ -168,7 +167,7 @@ function App() {
                 
                 <Route path="/library" element={<PrivateRoute><LibraryPage /></PrivateRoute>} />
                 <Route path="/artifacts" element={<PrivateRoute><ArtifactsPage /></PrivateRoute>} />
-                <Route path="/leaderboard" element={<PrivateRoute><LeaderboardPage /></PrivateRoute>} />
+                <Route path="/leaderboard" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/vault" element={<PrivateRoute><MemoryVaultPage /></PrivateRoute>} />
                 <Route path="/admin" element={<PrivateRoute><AdminDashboardPage /></PrivateRoute>} />
                 <Route path="/onboarding" element={<PrivateRoute><Onboarding /></PrivateRoute>} />

@@ -60,7 +60,7 @@ export const ToastProvider: React.FC = () => {
   const toasts = useToastStore((state) => state.toasts);
 
   return (
-    <div className="fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none">
+    <div className="fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none" aria-live="polite" aria-atomic="true" role="status">
       <AnimatePresence>
         {toasts.map((toast) => (
           <div key={toast.id} className="pointer-events-auto">

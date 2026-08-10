@@ -4,6 +4,8 @@ import { analyticsApi } from '@/services/analyticsApi';
 import BossArena from './BossArena';
 import { ProgressValidator } from '../../core/progression/ProgressValidator';
 import { useProgressionStore } from '../../store/progressionStore';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
+import { BossBattleFallback } from '../../components/ui/ComponentFallbacks';
 
 export default function BossBattleRouter() {
   const { regionId } = useParams<{ regionId: string }>();
@@ -60,5 +62,9 @@ export default function BossBattleRouter() {
     );
   }
 
-  return <BossArena regionId={regionId} />;
+  return (
+    <ErrorBoundary fallback={<BossBattleFallback />}>
+      <BossArena regionId={regionId} />
+    </ErrorBoundary>
+  );
 }

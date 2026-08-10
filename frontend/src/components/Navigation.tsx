@@ -94,6 +94,7 @@ export default function Navigation() {
                   <Link
                     key={link.label}
                     to={link.path}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`relative h-full flex items-center text-[11px] font-bold uppercase tracking-[0.14em] transition-colors duration-300 ${
                       isActive ? 'text-gold' : 'text-warm-white/70 hover:text-gold'
                     }`}
@@ -244,6 +245,7 @@ export default function Navigation() {
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  aria-current={isActive ? 'page' : undefined}
                   className="flex flex-1 flex-col items-center justify-center h-14 relative group select-none"
                   style={{ minWidth: '48px' }}
                 >

@@ -2,7 +2,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, not_
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, UTC
 from typing import List, Dict, Any, Optional
 
 from app.database.session import get_db
@@ -216,7 +216,7 @@ def get_founder_dashboard(
 ):
     is_founder(current_user)
 
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     today_start = datetime(now.year, now.month, now.day)
 
     # 1. Total Users
@@ -397,7 +397,7 @@ def get_founder_dashboard(
         signup_time = u.created_at
         if signup_time.tzinfo is not None:
             signup_time = signup_time.replace(tzinfo=None)
-        age_days = (now - signup_time).total_seconds() / 86400
+        age_days = (now.replace(tzinfo=None) - signup_time).total_seconds() / 86400
 
         if age_days >= 1:
             d1_denom += 1
@@ -632,7 +632,7 @@ def get_admin_panel(
 ):
     is_founder(current_user)
 
-    three_days_ago = datetime.utcnow() - timedelta(days=3)
+    three_days_ago = datetime.now(UTC) - timedelta(days=3)
 
     # 1. Stuck Users: Registered but zero activity in the last 3 days
     # Let's fetch all users, check their latest event timestamp
@@ -648,7 +648,7 @@ def get_admin_panel(
         
         last_active = last_event.created_at if last_event else u.created_at
         
-        if last_active < three_days_ago:
+        if last_active < three_days_ago.replace(tzinfo=None):
             lvl = u.stats.current_level if u.stats else 1
             # Current region (first that is available or complete)
             cur_region = "variables-forest"

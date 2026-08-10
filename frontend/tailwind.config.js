@@ -54,7 +54,7 @@ module.exports = {
         "royal-purple": "#5682B1",
         emerald: "#34d399",
         "deep-charcoal": "#11161B",
-        "mid-gray": "#94a3b8",
+        "mid-gray": "#9ca3af",
         "cool-gray": "#739EC9",
         "purple-700": "#5682B1",
         "dark-surface": "#11161B",

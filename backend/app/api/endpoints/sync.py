@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, UTC
 
 from app.database.session import get_db
 from app.auth.router import get_current_user
@@ -95,7 +95,7 @@ def pull_state(db: Session = Depends(get_db), current_user: User = Depends(get_c
     ]
     
     resp = PullResponse(
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(UTC),
         stats=stats_sync,
         inventory=inventory,
         lessons=lessons,
@@ -253,7 +253,7 @@ def push_state(payload: PushPayload, db: Session = Depends(get_db), current_user
                 db.add(new_revision)
 
     db.commit()
-    return {"status": "success", "synced_at": datetime.utcnow()}
+    return {"status": "success", "synced_at": datetime.now(UTC)}
 
 @router.post("/migrate")
 def migrate_local_state(payload: PushPayload, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):

@@ -21,13 +21,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   return (
     <TourProvider>
       <div className="flex flex-col min-h-screen bg-transparent text-slate-100 font-sans selection:bg-game-purple/30">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[200] focus:px-4 focus:py-2 focus:bg-gold focus:text-near-black focus:rounded-lg focus:font-bold focus:text-sm">Skip to content</a>
         <Navigation />
         <ToastProvider />
         <AutoSync />
         <BugReportWidget />
         <TourHelpButton />
         <TourOverlay />
-        <main className="flex-1 overflow-x-hidden min-w-0 flex flex-col relative mt-16">
+        <main id="main-content" role="main" className="flex-1 overflow-x-hidden min-w-0 flex flex-col relative mt-16">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}

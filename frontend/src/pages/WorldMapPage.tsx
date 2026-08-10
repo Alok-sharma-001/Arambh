@@ -110,6 +110,15 @@ function RegionNode({ region, onClick }: { region: Region; onClick: () => void }
       id={region.number === 1 ? "world-map-grid" : undefined}
       className="relative cursor-pointer group z-10"
       onClick={onClick}
+      role="button"
+      aria-label={`Region ${region.number}: ${region.name}. Status: ${isCompleted ? 'Mastered' : isCurrent ? 'Active' : 'Locked'}.`}
+      tabIndex={isLocked ? -1 : 0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
     >
       <div
         className={`relative w-full overflow-hidden rounded-xl p-4 transition-all duration-200 hover:-translate-y-0.5 border ${

@@ -4,8 +4,9 @@ import { Play, Send, ChevronLeft, Database, Code } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '../components/ui/Button';
-import * as monaco from 'monaco-editor';
-
+import type * as monaco from 'monaco-editor';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
+import { CodeEditorFallback } from '../components/ui/ComponentFallbacks';
 // Engine Components
 import { MemoryVisualizer } from '../components/arena/MemoryVisualizer';
 import { ExecutionTimeline } from '../components/arena/ExecutionTimeline';
@@ -128,26 +129,28 @@ export default function LearningArena() {
                 editor={editorInstance} 
                 lineNumber={currentStep?.lineNumber || null} 
               />
-              <Editor
-                height="100%"
-                defaultLanguage="python"
-                theme="vs-dark"
-                value={code}
-                onChange={(value) => setCode(value || '')}
-                onMount={handleEditorMount}
-                options={{
-                  fontSize: 15,
-                  fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-                  minimap: { enabled: false },
-                  scrollBeyondLastLine: false,
-                  padding: { top: 16 },
-                  automaticLayout: true,
-                  renderLineHighlight: "all",
-                  cursorBlinking: "smooth",
-                  cursorSmoothCaretAnimation: "on",
-                  glyphMargin: true
-                }}
-              />
+              <ErrorBoundary fallback={<CodeEditorFallback />}>
+                <Editor
+                  height="100%"
+                  defaultLanguage="python"
+                  theme="vs-dark"
+                  value={code}
+                  onChange={(value) => setCode(value || '')}
+                  onMount={handleEditorMount}
+                  options={{
+                    fontSize: 15,
+                    fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    padding: { top: 16 },
+                    automaticLayout: true,
+                    renderLineHighlight: "all",
+                    cursorBlinking: "smooth",
+                    cursorSmoothCaretAnimation: "on",
+                    glyphMargin: true
+                  }}
+                />
+              </ErrorBoundary>
             </div>
           </motion.div>
 
