@@ -6,6 +6,8 @@ import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { syncApi } from '../services/syncApi';
 import { analyticsApi } from '../services/analyticsApi';
+import { DeskLamp } from '../components/auth/DeskLamp';
+import { extractApiError } from '../utils/apiError';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -14,6 +16,7 @@ export default function Register() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [lampOn, setLampOn] = useState(true);
   const setToken = useAuthStore((state) => state.setToken);
   const setUser = useAuthStore((state) => state.setUser);
@@ -25,11 +28,22 @@ export default function Register() {
     const cleanUsername = username.trim();
     const cleanEmail = email.trim().toLowerCase();
 
+    if (cleanUsername.length < 3 || cleanUsername.length > 30) {
+      setError('Username must be between 3 and 30 characters.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
     if (password.length < 6) {
       setError('Password must be at least 6 characters long.');
       return;
     }
 
+    setIsSubmitting(true);
     try {
       await api.post('/auth/register', { username: cleanUsername, email: cleanEmail, password });
       
@@ -98,232 +112,61 @@ export default function Register() {
       }
       navigate('/onboarding', { replace: true });
     } catch (err: any) {
-      const detail = err.response?.data?.detail;
+      const detail = err?.response?.data?.detail;
 
-      // Handle already registered accounts gracefully
-      if (detail === 'Username already taken' || detail === 'Email already registered') {
+      if (detail === 'Email already registered') {
         try {
           const formData = new FormData();
-          formData.append('username', cleanUsername || cleanEmail);
+          formData.append('username', cleanEmail);
           formData.append('password', password);
           const loginRes = await api.post('/auth/login', formData);
           if (loginRes.data.access_token) {
-            setUser({ username: cleanUsername });
+            setUser({ username: cleanUsername || cleanEmail });
             setToken(loginRes.data.access_token);
             navigate('/world-map', { replace: true });
             return;
           }
-        } catch (autoLoginErr) {
-          setError('This account already exists! Click "Return to the Quest" below to sign in.');
+        } catch {
+          setError('This email is already registered! Click "Return to the Quest" below to sign in.');
           return;
         }
       }
 
-      let errorMsg = 'Registration failed. Please check your details.';
-      if (typeof detail === 'string') {
-        errorMsg = detail;
-      } else if (Array.isArray(detail) && detail.length > 0) {
-        errorMsg = detail.map((d: any) => (d.msg ? d.msg.replace('Value error, ', '') : 'Invalid input')).join(', ');
+      if (detail === 'Username already taken') {
+        setError('Username already taken. Please choose a different username.');
+        return;
       }
 
-      setError(errorMsg);
+      setError(extractApiError(err, 'Registration failed. Please check your details.'));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-black relative overflow-hidden font-body flex items-center justify-center">
+    <div className="min-h-screen bg-black relative overflow-hidden font-body flex items-center justify-center py-8">
       
       {/* Prompt text at top */}
       <AnimatePresence>
         {!lampOn && (
-          <motion.p
-            className="absolute top-12 left-1/2 -translate-x-1/2 text-zinc-500 text-[10px] sm:text-xs uppercase tracking-[0.3em] font-mono z-30 text-center"
+          <motion.button
+            type="button"
+            onClick={() => setLampOn(true)}
+            className="absolute top-12 left-1/2 -translate-x-1/2 text-zinc-400 hover:text-[#FFE8DB] text-[10px] sm:text-xs uppercase tracking-[0.3em] font-mono z-40 text-center cursor-pointer transition-colors"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.4 }}
           >
-            Pull the string to toggle sign up
-          </motion.p>
+            Pull the string or click here to sign up
+          </motion.button>
         )}
       </AnimatePresence>
 
       {/* ─── Main Layout: Lamp (left) + Form (right) ─── */}
-      <div className="relative flex flex-col md:flex-row items-center justify-center gap-12 md:gap-16 w-full max-w-4xl mx-auto px-4 md:px-8 z-10">
+      <div className="relative flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 w-full max-w-4xl mx-auto px-4 md:px-8 z-10">
         
-        {/* ─── Desk Lamp (left side) ─── */}
-        <div className="relative flex-shrink-0 z-40 select-none">
-          <svg
-            width="280"
-            height="460"
-            viewBox="0 0 280 460"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            style={{ overflow: 'visible' }}
-          >
-            {/* Gradients */}
-            <defs>
-              {/* Gold/Brass metallic shine */}
-              <linearGradient id="brass" x1="0" y1="0" x2="280" y2="460" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#E6C687" />
-                <stop offset="25%" stopColor="#F9E8C7" />
-                <stop offset="50%" stopColor="#C59B4B" />
-                <stop offset="75%" stopColor="#E6C687" />
-                <stop offset="100%" stopColor="#8A6421" />
-              </linearGradient>
-
-              {/* Matte Black textured shadow */}
-              <linearGradient id="dark-metal" x1="0" y1="0" x2="280" y2="460" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#333336" />
-                <stop offset="40%" stopColor="#1E1E20" />
-                <stop offset="70%" stopColor="#121214" />
-                <stop offset="100%" stopColor="#08080A" />
-              </linearGradient>
-
-              {/* Warm internal reflector glow */}
-              <radialGradient id="reflector-glow" cx="60%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#FFF2E6" />
-                <stop offset="40%" stopColor="#FFD9B3" />
-                <stop offset="85%" stopColor="#D4A373" />
-                <stop offset="100%" stopColor="#8A5A36" />
-              </radialGradient>
-
-              {/* Glowing light cone */}
-              <linearGradient id="light-cone" x1="160" y1="130" x2="350" y2="400" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#FFE8DB" stopOpacity="0.4" />
-                <stop offset="20%" stopColor="#FFE8DB" stopOpacity="0.25" />
-                <stop offset="60%" stopColor="#FFE8DB" stopOpacity="0.08" />
-                <stop offset="100%" stopColor="#FFE8DB" stopOpacity="0" />
-              </linearGradient>
-
-              {/* Soft blur for the light rays */}
-              <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="16" result="blur" />
-              </filter>
-            </defs>
-
-            {/* Glowing Light Cone (Behind lamp) */}
-            <AnimatePresence>
-              {lampOn && (
-                <motion.polygon
-                  points="160,130 550,220 550,480 100,480"
-                  fill="url(#light-cone)"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.6 }}
-                  filter="url(#soft-glow)"
-                  style={{ mixBlendMode: 'screen' }}
-                />
-              )}
-            </AnimatePresence>
-
-            {/* ─── Lamp Base ─── */}
-            <g id="lamp-base">
-              {/* Bottom rubber base */}
-              <path d="M 60 435 Q 125 425 190 435 L 195 442 Q 125 450 55 442 Z" fill="#0A0A0B" />
-              {/* Brass base cover */}
-              <path d="M 62 430 Q 125 418 188 430 L 191 436 Q 125 444 59 436 Z" fill="url(#brass)" stroke="#6E5019" strokeWidth="0.5" />
-              {/* Base top ridge */}
-              <path d="M 80 422 Q 125 414 170 422 L 175 428 Q 125 434 75 428 Z" fill="url(#dark-metal)" />
-              <path d="M 80 422 Q 125 414 170 422" stroke="url(#brass)" strokeWidth="1" fill="none" />
-            </g>
-
-            {/* ─── Stand Structure ─── */}
-            {/* Lower Stand Arm */}
-            <g id="lower-arm">
-              {/* Brass hinge joint at base */}
-              <circle cx="125" cy="414" r="9" fill="url(#brass)" stroke="#6E5019" strokeWidth="0.5" />
-              <circle cx="125" cy="414" r="4" fill="#1E1E20" />
-              {/* Matte black main stand rod */}
-              <line x1="125" y1="414" x2="110" y2="220" stroke="url(#dark-metal)" strokeWidth="8" strokeLinecap="round" />
-              <line x1="123" y1="414" x2="108" y2="220" stroke="url(#brass)" strokeWidth="1.5" strokeOpacity="0.4" />
-            </g>
-
-            {/* Middle Joint */}
-            <g id="middle-hinge">
-              <circle cx="110" cy="220" r="8" fill="url(#brass)" stroke="#6E5019" strokeWidth="0.5" />
-              <circle cx="110" cy="220" r="3" fill="#121214" />
-            </g>
-
-            {/* Upper curved arm */}
-            <path d="M 110 220 Q 125 150 168 132" fill="none" stroke="url(#dark-metal)" strokeWidth="6.5" strokeLinecap="round" />
-            <path d="M 111 220 Q 126 150 169 132" fill="none" stroke="url(#brass)" strokeWidth="1.5" strokeOpacity="0.4" />
-
-            {/* Shade Hinge Joint */}
-            <circle cx="168" cy="132" r="6" fill="url(#brass)" stroke="#6E5019" strokeWidth="0.5" />
-
-            {/* ─── Pull String (Interactive) ─── */}
-            <motion.g
-              className="cursor-pointer"
-              onClick={() => setLampOn(!lampOn)}
-              whileHover={{ y: 6 }}
-              transition={{ type: 'spring', stiffness: 350, damping: 12 }}
-            >
-              {/* Chain thread */}
-              <line x1="150" y1="140" x2="150" y2="240" stroke="#71717A" strokeWidth="1.2" strokeDasharray="3,3" />
-              {/* Brass pull cylinder */}
-              <rect x="146.5" y="240" width="7" height="18" rx="2" fill="url(#brass)" stroke="#6E5019" strokeWidth="0.5" />
-              {/* Tiny ring at string end */}
-              <circle cx="150" cy="258" r="2.5" fill="url(#brass)" />
-            </motion.g>
-
-            {/* ─── Lamp Shade (Beautiful banker's style dome) ─── */}
-            <g id="lamp-shade">
-              {/* Inner golden glow reflector (changes styling based on lampOn) */}
-              <path
-                d="M 132 125 Q 170 100 208 125 L 218 142 Q 170 148 122 142 Z"
-                fill={lampOn ? 'url(#reflector-glow)' : '#33241B'}
-                stroke={lampOn ? '#FFD4B2' : '#22150E'}
-                strokeWidth="0.5"
-              />
-              
-              {/* Glowing Bulb */}
-              <circle
-                cx="170"
-                cy="125"
-                r="10"
-                fill={lampOn ? '#FFFFFF' : '#333335'}
-                style={{
-                  filter: lampOn ? 'drop-shadow(0 0 12px #FFE8DB)' : 'none',
-                }}
-              />
-
-              {/* Main Outer Dome */}
-              <path
-                d="M 125 125 Q 170 85 215 125 L 225 136 Q 170 142 115 136 Z"
-                fill="url(#dark-metal)"
-                stroke="#0A0A0C"
-                strokeWidth="1"
-              />
-
-              {/* Brass rim accent */}
-              <path d="M 115 136 Q 170 142 225 136" stroke="url(#brass)" strokeWidth="1.8" fill="none" />
-            </g>
-          </svg>
-        </div>
-
-        {/* Ambient warm glow overlay on whole scene */}
-        <AnimatePresence>
-          {lampOn && (
-            <motion.div
-              className="absolute inset-0 pointer-events-none z-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.8 }}
-            >
-              <div
-                className="absolute w-[80vw] h-[80vh] rounded-full blur-[120px]"
-                style={{
-                  left: '10%',
-                  top: '10%',
-                  background: 'radial-gradient(circle at 30% 30%, rgba(255,232,219,0.08) 0%, transparent 70%)',
-                }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <DeskLamp lampOn={lampOn} onToggle={() => setLampOn((prev) => !prev)} />
 
         {/* ─── Register Form Card (right side, in the light) ─── */}
         <AnimatePresence>
@@ -355,6 +198,9 @@ export default function Register() {
                     <input
                       type="text"
                       required
+                      minLength={3}
+                      maxLength={30}
+                      autoComplete="username"
                       className="w-full px-4 py-3 bg-black/50 border border-warm-white/10 rounded-lg focus:ring-1 focus:ring-[#FFE8DB] focus:border-[#FFE8DB] text-warm-white text-sm transition-colors placeholder:text-zinc-600"
                       placeholder="Choose a username"
                       value={username}
@@ -368,6 +214,7 @@ export default function Register() {
                     <input
                       type="email"
                       required
+                      autoComplete="email"
                       className="w-full px-4 py-3 bg-black/50 border border-warm-white/10 rounded-lg focus:ring-1 focus:ring-[#FFE8DB] focus:border-[#FFE8DB] text-warm-white text-sm transition-colors placeholder:text-zinc-600"
                       placeholder="Enter your email"
                       value={email}
@@ -382,8 +229,10 @@ export default function Register() {
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required
+                        minLength={6}
+                        autoComplete="new-password"
                         className="w-full px-4 py-3 pr-10 bg-black/50 border border-warm-white/10 rounded-lg focus:ring-1 focus:ring-[#FFE8DB] focus:border-[#FFE8DB] text-warm-white text-sm transition-colors placeholder:text-zinc-600"
-                        placeholder="Create a password"
+                        placeholder="Create a password (min 6 chars)"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
@@ -401,9 +250,10 @@ export default function Register() {
 
                   <button
                     type="submit"
-                    className="w-full px-4 py-3.5 font-bold text-near-black bg-[#FFE8DB] rounded-lg hover:bg-[#f5d8c8] hover:shadow-gold-glow transition-all duration-300 focus:outline-none uppercase tracking-wider text-sm"
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-3.5 font-bold text-near-black bg-[#FFE8DB] rounded-lg hover:bg-[#f5d8c8] hover:shadow-gold-glow transition-all duration-300 focus:outline-none uppercase tracking-wider text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Create Character
+                    {isSubmitting ? 'Creating Account...' : 'Create Character'}
                   </button>
                 </form>
 

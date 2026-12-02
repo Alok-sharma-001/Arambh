@@ -97,7 +97,7 @@ def read_current_user(current_user: User = Depends(get_current_user)):
 
 
 @router.post("/register", response_model=UserSchema)
-@limiter.limit("3/minute")
+@limiter.limit("10/minute")
 def register(request: Request, response: Response, user_in: UserCreate, db: Session = Depends(get_db)):
     clean_email = user_in.email.strip().lower()
     clean_username = user_in.username.strip()
@@ -165,7 +165,7 @@ def reset_failed_login(username: str):
     failed_login_attempts.pop(username, None)
 
 @router.post("/login", response_model=Token)
-@limiter.limit("5/minute")
+@limiter.limit("15/minute")
 def login(request: Request, response: Response, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     identifier = form_data.username.strip()
     check_account_lockout(identifier)
