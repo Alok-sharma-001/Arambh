@@ -235,7 +235,7 @@ export default function Navigation() {
 
       {/* ─── Mobile Bottom Tab Bar ─── */}
       {token && (
-        <div id="navigation-bar" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070708]/98 backdrop-blur-xl border-t border-warm-white/[0.06] pb-[env(safe-area-inset-bottom,0px)]">
+        <div id="navigation-bar-mobile" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070708]/98 backdrop-blur-xl border-t border-warm-white/[0.06] pb-[env(safe-area-inset-bottom,0px)]">
           <div className="flex items-center justify-around h-16 px-1">
             {mobileTabItems.map((item) => {
               const isActive = location.pathname === item.path || 

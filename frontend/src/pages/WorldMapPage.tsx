@@ -517,9 +517,10 @@ export default function WorldMapPage() {
 
 
           {/* Region Nodes */}
-          {enrichedRegions.map((region) => (
+          {enrichedRegions.map((region, idx) => (
             <div
               key={region.id}
+              id={idx === 0 ? 'world-map-grid' : undefined}
               className="region-node-wrapper absolute z-20"
               style={{
                 left: `${region.position.x}%`,
@@ -561,7 +562,7 @@ export default function WorldMapPage() {
       </div>
 
       {/* Mobile/Tablet view */}
-      <div className="block lg:hidden max-w-lg mx-auto px-4 pt-6 pb-24 space-y-4">
+      <div id="world-map-grid-mobile" className="block lg:hidden max-w-lg mx-auto px-4 pt-6 pb-24 space-y-4">
         {enrichedRegions.map((region) => (
           <RegionNode
             key={region.id}

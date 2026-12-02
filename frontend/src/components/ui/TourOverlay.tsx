@@ -1,7 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useTour } from '../../context/TourContext';
+import { findVisibleTourTarget, useTour } from '../../context/TourContext';
 import { CompanionWizard } from './CompanionWizard';
+
+function isElementFixed(el: Element): boolean {
+  let curr: Element | null = el;
+  while (curr && curr !== document.body) {
+    if (window.getComputedStyle(curr).position === 'fixed') {
+      return true;
+    }
+    curr = curr.parentElement;
+  }
+  return false;
+}
+
+function getScrollParent(el: Element): Element | null {
+  let curr: Element | null = el.parentElement;
+  while (curr && curr !== document.body && curr !== document.documentElement) {
+    const style = window.getComputedStyle(curr);
+    if (/(auto|scroll)/.test(style.overflowY) && curr.scrollHeight > curr.clientHeight) {
+      return curr;
+    }
+    curr = curr.parentElement;
+  }
+  return null;
+}
 
 export const TourOverlay: React.FC = () => {
   const {
@@ -15,6 +38,8 @@ export const TourOverlay: React.FC = () => {
     highlightRect,
   } = useTour();
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardSize, setCardSize] = useState({ width: 440, height: 240 });
   const [windowSize, setWindowSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -25,22 +50,101 @@ export const TourOverlay: React.FC = () => {
       setWindowSize({ width: window.innerWidth, height: window.innerHeight });
     };
     window.addEventListener('resize', handleResizeOrScroll);
-    window.addEventListener('scroll', handleResizeOrScroll, { passive: true });
+    window.addEventListener('scroll', handleResizeOrScroll, { capture: true, passive: true });
     return () => {
       window.removeEventListener('resize', handleResizeOrScroll);
-      window.removeEventListener('scroll', handleResizeOrScroll);
+      window.removeEventListener('scroll', handleResizeOrScroll, { capture: true });
     };
   }, []);
 
-  // Auto-scroll target into view if highlighted item is lower down the page
-  useEffect(() => {
-    if (isActive && currentStep?.target) {
-      const el = document.querySelector(currentStep.target) || document.getElementById(currentStep.target.replace('#', ''));
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+  // Measure actual card dimensions so viewport clamping never clips the character or buttons
+  useLayoutEffect(() => {
+    if (!isActive || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      setCardSize((prev) =>
+        Math.abs(prev.height - rect.height) > 2 || Math.abs(prev.width - rect.width) > 2
+          ? { width: rect.width, height: rect.height }
+          : prev
+      );
     }
-  }, [isActive, currentStep?.target, currentStepIndex]);
+  }, [isActive, currentStepIndex, windowSize.width, windowSize.height]);
+
+  // Keyboard navigation for tour controls
+  useEffect(() => {
+    if (!isActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        skipTour();
+      } else if (e.key === 'ArrowRight') {
+        nextStep();
+      } else if (e.key === 'ArrowLeft') {
+        prevStep();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isActive, skipTour, nextStep, prevStep]);
+
+  // Smoothly scroll off-screen targets into the visible viewport (accounting for navbar & card)
+  useEffect(() => {
+    if (!isActive || !currentStep?.target) return;
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const scrollTargetIntoView = () => {
+      if (cancelled) return;
+      const el = findVisibleTourTarget(currentStep.target);
+      if (!el) {
+        if (attempts < 10) {
+          attempts += 1;
+          window.setTimeout(scrollTargetIntoView, 60);
+        }
+        return;
+      }
+
+      if (isElementFixed(el)) return;
+
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+
+      const topBarHeight = 84;
+      const bottomMargin = window.innerWidth >= 768 ? 100 : 280;
+      const isComfortablyVisible =
+        rect.top >= topBarHeight &&
+        rect.bottom <= window.innerHeight - bottomMargin;
+
+      if (isComfortablyVisible) return;
+
+      const scrollParent = getScrollParent(el);
+      if (scrollParent) {
+        el.scrollIntoView({
+          behavior: 'smooth',
+          block: rect.height > window.innerHeight * 0.55 ? 'start' : 'center',
+        });
+        return;
+      }
+
+      // Position tall elements just below the navbar; position shorter elements in upper-middle
+      // so both the target and the Squire character card fit comfortably on screen.
+      const desiredTop =
+        rect.height > window.innerHeight * 0.5
+          ? topBarHeight + 12
+          : currentStep.placement === 'top'
+            ? Math.max(topBarHeight + 180, window.innerHeight * 0.45)
+            : Math.max(topBarHeight + 12, Math.min(window.innerHeight * 0.25, (window.innerHeight - rect.height) / 2 - 40));
+
+      const targetScrollY = Math.max(0, window.scrollY + rect.top - desiredTop);
+      window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
+    };
+
+    const rafId = window.requestAnimationFrame(scrollTargetIntoView);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [isActive, currentStep?.target, currentStep?.placement, currentStepIndex]);
 
   if (!isActive || !currentStep) return null;
 
@@ -62,28 +166,57 @@ export const TourOverlay: React.FC = () => {
         r: 50,
       };
 
-  // Determine speech card placement
-  const cardStyles: React.CSSProperties = {};
+  // Determine speech card placement — always clamped within the visible viewport
+  const cardStyles: React.CSSProperties = {
+    maxHeight: 'calc(100vh - 96px)',
+    overflowY: 'auto',
+  };
   const isDesktop = windowSize.width >= 768;
 
-  if (highlightRect && isDesktop) {
-    const margin = 20;
-    if (currentStep.placement === 'bottom') {
-      cardStyles.top = `${rect.y + rect.h + margin}px`;
-      cardStyles.left = `${Math.max(20, Math.min(windowSize.width - 460, rect.x + rect.w / 2 - 220))}px`;
-    } else if (currentStep.placement === 'top') {
-      cardStyles.top = `${Math.max(20, rect.y - 270)}px`; // slightly taller for new card structure
-      cardStyles.left = `${Math.max(20, Math.min(windowSize.width - 460, rect.x + rect.w / 2 - 220))}px`;
+  if (isDesktop) {
+    const cardWidth = Math.min(440, windowSize.width - 32);
+    const cardHeight = Math.min(cardSize.height || 240, windowSize.height - 96);
+    const margin = 16;
+    const minTop = 76; // Stay below fixed 60px top navbar
+    const maxTop = Math.max(minTop, windowSize.height - cardHeight - 16);
+    const minLeft = 16;
+    const maxLeft = Math.max(minLeft, windowSize.width - cardWidth - 16);
+
+    const clampTop = (val: number) => Math.max(minTop, Math.min(maxTop, val));
+    const clampLeft = (val: number) => Math.max(minLeft, Math.min(maxLeft, val));
+
+    cardStyles.width = `${cardWidth}px`;
+
+    if (highlightRect) {
+      const belowTop = rect.y + rect.h + margin;
+      const aboveTop = rect.y - margin - cardHeight;
+      const fitsBelow = belowTop + cardHeight <= windowSize.height - 16;
+      const fitsAbove = aboveTop >= minTop;
+
+      if (currentStep.placement === 'left' && rect.x - margin - cardWidth >= minLeft) {
+        cardStyles.left = `${clampLeft(rect.x - margin - cardWidth)}px`;
+        cardStyles.top = `${clampTop(rect.y + rect.h / 2 - cardHeight / 2)}px`;
+      } else if (currentStep.placement === 'right' && rect.x + rect.w + margin + cardWidth <= windowSize.width - 16) {
+        cardStyles.left = `${clampLeft(rect.x + rect.w + margin)}px`;
+        cardStyles.top = `${clampTop(rect.y + rect.h / 2 - cardHeight / 2)}px`;
+      } else if (currentStep.placement === 'top') {
+        cardStyles.top = `${clampTop(fitsAbove ? aboveTop : fitsBelow ? belowTop : maxTop)}px`;
+        cardStyles.left = `${clampLeft(rect.x + rect.w / 2 - cardWidth / 2)}px`;
+      } else {
+        // Default / 'bottom' — flip above if target sits near bottom of viewport
+        cardStyles.top = `${clampTop(fitsBelow ? belowTop : fitsAbove ? aboveTop : maxTop)}px`;
+        cardStyles.left = `${clampLeft(rect.x + rect.w / 2 - cardWidth / 2)}px`;
+      }
     } else {
-      cardStyles.bottom = '40px';
-      cardStyles.right = '40px';
+      cardStyles.bottom = '24px';
+      cardStyles.right = '24px';
     }
   } else {
-    // Mobile: fixed bottom banner card centered nicely
-    cardStyles.bottom = '20px';
+    // Mobile: fixed bottom banner card centered cleanly inside viewport
+    cardStyles.bottom = '16px';
     cardStyles.left = '50%';
     cardStyles.transform = 'translateX(-50%)';
-    cardStyles.width = 'calc(100% - 32px)';
+    cardStyles.width = 'calc(100% - 24px)';
     cardStyles.maxWidth = '420px';
   }
 
@@ -92,13 +225,11 @@ export const TourOverlay: React.FC = () => {
       {/* ─── Dimmed Backdrop with Cutout ─── */}
       <svg
         className="absolute inset-0 w-full h-full pointer-events-auto"
-        style={{ mixBlendMode: 'multiply' }}
+        style={{ mixBlendMode: 'multiply', touchAction: 'pan-y' }}
       >
         <defs>
           <mask id="tour-mask">
-            {/* White covers entire screen (blocks opacity) */}
             <rect x="0" y="0" width="100%" height="100%" fill="white" />
-            {/* Black cutout (transparent window for target element) */}
             <rect
               x={rect.x}
               y={rect.y}
@@ -110,8 +241,7 @@ export const TourOverlay: React.FC = () => {
             />
           </mask>
         </defs>
-        
-        {/* Semi-transparent dark overlay */}
+
         <rect
           x="0"
           y="0"
@@ -136,19 +266,20 @@ export const TourOverlay: React.FC = () => {
               top: `${rect.y}px`,
               width: `${rect.w}px`,
               height: `${rect.h}px`,
-              transition: 'all 0.3s ease-out',
+              transition: 'all 0.25s ease-out',
             }}
           />
         )}
       </AnimatePresence>
 
-      {/* ─── Premium Integrated Onboarding Card ─── */}
+      {/* ─── Integrated Onboarding Card (always clamped inside viewport) ─── */}
       <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+        ref={cardRef}
+        initial={{ opacity: 0, y: 16, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 15, scale: 0.95 }}
+        exit={{ opacity: 0, y: 12, scale: 0.96 }}
         transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-        className="fixed z-50 pointer-events-auto w-[440px] rounded-2xl bg-zinc-950/90 backdrop-blur-xl border border-gold/25 shadow-[0_15px_40px_rgba(0,0,0,0.85),0_0_30px_rgba(212,183,110,0.05)] text-zinc-100 overflow-hidden"
+        className="fixed z-50 pointer-events-auto rounded-2xl bg-zinc-950/95 backdrop-blur-xl border border-gold/25 shadow-[0_15px_40px_rgba(0,0,0,0.85),0_0_30px_rgba(212,183,110,0.08)] text-zinc-100"
         style={cardStyles}
       >
         <div className="flex gap-4 p-5 items-start">
@@ -164,20 +295,21 @@ export const TourOverlay: React.FC = () => {
                 ARAMBH SQUIRE • Step {currentStepIndex + 1} of {steps.length}
               </span>
             </div>
-            
+
             <h3 className="text-sm font-bold text-warm-white font-display mb-1.5">
               {currentStep.title}
             </h3>
-            
+
             <p className="text-xs text-zinc-300 font-mono leading-relaxed mb-4">
               {currentStep.content}
             </p>
 
-            {/* Custom Navigation Controls inside the card */}
+            {/* Navigation Controls inside the card */}
             <div className="flex items-center justify-between pt-3 border-t border-zinc-900">
               <button
+                type="button"
                 onClick={skipTour}
-                className="text-[10px] font-mono text-zinc-500 hover:text-zinc-300 transition-colors uppercase tracking-wider"
+                className="text-[10px] font-mono text-zinc-500 hover:text-zinc-300 transition-colors uppercase tracking-wider cursor-pointer"
               >
                 Skip Tour
               </button>
@@ -185,15 +317,17 @@ export const TourOverlay: React.FC = () => {
               <div className="flex items-center gap-2">
                 {currentStepIndex > 0 && (
                   <button
+                    type="button"
                     onClick={prevStep}
-                    className="px-2.5 py-1 text-xs font-mono rounded-lg border border-zinc-800 hover:border-zinc-700 bg-zinc-900 text-zinc-300 transition-colors"
+                    className="px-2.5 py-1 text-xs font-mono rounded-lg border border-zinc-800 hover:border-zinc-700 bg-zinc-900 text-zinc-300 transition-colors cursor-pointer"
                   >
                     Back
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={nextStep}
-                  className="px-3.5 py-1 text-xs font-mono font-bold rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors flex items-center gap-1 shadow-md"
+                  className="px-3.5 py-1 text-xs font-mono font-bold rounded-lg bg-amber-500 hover:bg-amber-400 text-black transition-colors flex items-center gap-1 shadow-md cursor-pointer"
                 >
                   {currentStepIndex === steps.length - 1 ? 'Finish' : 'Next'}
                 </button>

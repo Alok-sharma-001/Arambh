@@ -1,18 +1,65 @@
-import React, { useState } from 'react';
-import { Bug, X, Send, CheckCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Bug, X, Send, CheckCircle, LogIn } from 'lucide-react';
 import { analyticsApi } from '../../services/analyticsApi';
+import { useAuthStore } from '../../store/authStore';
+import { extractApiError } from '../../utils/apiError';
 
 export const BugReportWidget: React.FC = () => {
+  const token = useAuthStore((state) => state.token);
   const [isOpen, setIsOpen] = useState(false);
   const [category, setCategory] = useState('bug');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearCloseTimer();
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  const openModal = () => {
+    clearCloseTimer();
+    setError(null);
+    setSubmitted(false);
+    setIsOpen(true);
+  };
+
+  const closeModal = () => {
+    clearCloseTimer();
+    setError(null);
+    setSubmitted(false);
+    setIsOpen(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim()) return;
+    if (!description.trim() || submitting) return;
+
+    if (!token) {
+      setError('Please sign in first to submit a bug report.');
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -31,12 +78,14 @@ export const BugReportWidget: React.FC = () => {
 
       setSubmitted(true);
       setDescription('');
-      setTimeout(() => {
+      clearCloseTimer();
+      closeTimerRef.current = window.setTimeout(() => {
         setSubmitted(false);
         setIsOpen(false);
+        closeTimerRef.current = null;
       }, 2500);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Failed to submit bug report. Please try again.');
+      setError(extractApiError(err, 'Failed to submit bug report. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -44,20 +93,30 @@ export const BugReportWidget: React.FC = () => {
 
   return (
     <>
-      {/* Floating Button */}
+      {/* Floating Button — sits above mobile bottom nav bar when logged in */}
       <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex items-center justify-center gap-2 rounded-full border border-gold/45 bg-[#151514] px-4 py-3 text-xs font-bold uppercase tracking-[0.1em] text-gold shadow-lg shadow-black/60 hover:bg-gold hover:text-near-black transition-all duration-300 transform hover:scale-105 active:scale-95"
+        type="button"
+        onClick={openModal}
+        aria-label="Report a bug"
+        className={`fixed right-4 md:bottom-6 md:right-6 z-40 flex items-center justify-center gap-2 rounded-full border border-gold/45 bg-[#151514] px-4 py-3 text-xs font-bold uppercase tracking-[0.1em] text-gold shadow-lg shadow-black/60 hover:bg-gold hover:text-near-black transition-all duration-300 transform hover:scale-105 active:scale-95 ${
+          token ? 'bottom-20' : 'bottom-6'
+        }`}
         style={{ boxShadow: '0 0 15px rgba(212, 175, 55, 0.2)' }}
       >
         <Bug size={16} className="animate-bounce" />
         Report Bug
       </button>
 
-      {/* Modal Dialog */}
+      {/* Modal Dialog — z-[200] so it always appears above drawers & lesson modals */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-gold/25 bg-[#111110] p-6 text-left shadow-2xl">
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          onClick={closeModal}
+        >
+          <div
+            className="relative w-full max-w-md overflow-hidden rounded-2xl border border-gold/25 bg-[#111110] p-6 text-left shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Background Accent glow */}
             <div className="absolute -right-16 -top-16 h-36 w-36 rounded-full bg-gold/10 blur-3xl pointer-events-none" />
             <div className="absolute -left-16 -bottom-16 h-36 w-36 rounded-full bg-[#8c1d1d]/10 blur-3xl pointer-events-none" />
@@ -68,14 +127,39 @@ export const BugReportWidget: React.FC = () => {
                 <h3 className="font-display text-lg font-bold text-warm-white">Report a Bug / Issue</h3>
               </div>
               <button
-                onClick={() => setIsOpen(false)}
+                type="button"
+                onClick={closeModal}
+                aria-label="Close bug report dialog"
                 className="rounded-lg p-1 text-mid-gray hover:bg-warm-white/[0.06] hover:text-warm-white transition-colors"
               >
                 <X size={18} />
               </button>
             </div>
 
-            {submitted ? (
+            {!token ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <p className="text-sm text-mid-gray mb-5 px-2">
+                  Please sign in to submit a bug report so we can attach your account context and follow up.
+                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="rounded-lg border border-warm-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-wider text-warm-white hover:bg-warm-white/[0.04]"
+                  >
+                    Close
+                  </button>
+                  <Link
+                    to="/login"
+                    onClick={closeModal}
+                    className="inline-flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-xs font-bold uppercase tracking-wider text-near-black hover:bg-[#d4b76e] transition-colors"
+                  >
+                    <LogIn size={14} />
+                    Sign In
+                  </Link>
+                </div>
+              </div>
+            ) : submitted ? (
               <div className="flex flex-col items-center justify-center py-8 text-center">
                 <div className="rounded-full bg-emerald/10 p-3 text-emerald mb-4">
                   <CheckCircle size={32} />
@@ -137,7 +221,7 @@ export const BugReportWidget: React.FC = () => {
                 <div className="flex justify-end gap-3 pt-2 border-t border-warm-white/[0.06]">
                   <button
                     type="button"
-                    onClick={() => setIsOpen(false)}
+                    onClick={closeModal}
                     className="rounded-lg border border-warm-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-wider text-warm-white hover:bg-warm-white/[0.04]"
                   >
                     Cancel

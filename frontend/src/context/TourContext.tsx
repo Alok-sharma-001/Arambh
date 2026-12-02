@@ -27,34 +27,34 @@ const TourContext = createContext<TourContextType | undefined>(undefined);
 export const PAGE_TOURS: Record<string, TourStep[]> = {
   'world-map': [
     {
-      target: '#xp-badge',
+      target: '#xp-badge, #xp-badge-mobile',
       title: 'Your Power Level',
       content: 'This is your XP tracker, warrior! Every lesson, boss battle, and challenge earns you experience points. Level up to unlock new regions and earn bragging rights!',
       placement: 'bottom',
     },
     {
-      target: '#streak-counter',
+      target: '#streak-counter, #streak-counter-mobile',
       title: 'Daily Streak 🔥',
       content: 'Keep your fire burning! Solve at least one Python exercise daily to maintain your streak. The longer your streak, the more bonus XP you earn!',
       placement: 'bottom',
     },
     {
-      target: '#world-map-grid',
+      target: '#world-map-grid, #world-map-grid-mobile',
       title: 'The Python Kingdom',
       content: 'Welcome to the World Map! Each card represents a region of the Python Kingdom — Variables Forest, Data Types Valley, Loops Desert, and more. Click any unlocked region to begin your adventure!',
-      placement: 'top',
+      placement: 'bottom',
     },
     {
-      target: '#navigation-bar',
+      target: '#navigation-bar, #navigation-bar-mobile',
       title: 'Navigate Your Journey',
       content: 'Use the navigation bar to explore different areas: Library for Python docs, Vault for saved code, Artifacts for boss rewards, Training Ground for practice, and your Dashboard for stats.',
-      placement: 'top',
+      placement: 'bottom',
     },
     {
-      target: '#region-detail-panel',
+      target: '#region-detail-panel, #world-map-grid, #world-map-grid-mobile',
       title: 'Ready to Begin?',
-      content: 'Click any region card to see its lessons and start learning Python visually. Your Squire will always be here to guide you — just click the ? button anytime!',
-      placement: 'left',
+      content: 'Click any region card to see its lessons and start learning Python visually. Your Squire will always be here to guide you — just click the Page Guide button anytime!',
+      placement: 'bottom',
     },
   ],
   'region': [
@@ -65,7 +65,7 @@ export const PAGE_TOURS: Record<string, TourStep[]> = {
       placement: 'bottom',
     },
     {
-      target: '#region-lesson-nodes',
+      target: '#region-timeline',
       title: 'Lesson Waypoints',
       content: "Each glowing node is a lesson. Green means completed, purple means you're here now, and gray means locked. Click an unlocked node to start learning!",
       placement: 'top',
@@ -232,6 +232,22 @@ export const getPageKey = (pathname: string): string | null => {
   return null;
 };
 
+export function findVisibleTourTarget(selector: string): Element | null {
+  if (!selector) return null;
+  try {
+    const candidates = document.querySelectorAll(selector);
+    for (const el of candidates) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        return el;
+      }
+    }
+    return document.querySelector(selector);
+  } catch {
+    return null;
+  }
+}
+
 export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isActive, setIsActive] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -282,24 +298,39 @@ export const TourProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const updateRect = () => {
-      const el = document.querySelector(currentStep.target);
+      const el = findVisibleTourTarget(currentStep.target);
       if (el) {
-        setHighlightRect(el.getBoundingClientRect());
-      } else {
-        setHighlightRect(null);
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          setHighlightRect(rect);
+          return;
+        }
       }
+      setHighlightRect(null);
     };
 
     updateRect();
 
-    window.addEventListener('resize', updateRect);
-    window.addEventListener('scroll', updateRect);
+    // Track smooth scroll animations smoothly for ~800ms after step changes
+    let rafId = 0;
+    const startTime = performance.now();
+    const trackSmoothScroll = () => {
+      updateRect();
+      if (performance.now() - startTime < 850) {
+        rafId = window.requestAnimationFrame(trackSmoothScroll);
+      }
+    };
+    rafId = window.requestAnimationFrame(trackSmoothScroll);
 
-    const pollInterval = setInterval(updateRect, 300);
+    window.addEventListener('resize', updateRect);
+    window.addEventListener('scroll', updateRect, { capture: true, passive: true });
+
+    const pollInterval = setInterval(updateRect, 250);
 
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updateRect);
-      window.removeEventListener('scroll', updateRect);
+      window.removeEventListener('scroll', updateRect, { capture: true });
       clearInterval(pollInterval);
     };
   }, [currentStep, location.pathname]);

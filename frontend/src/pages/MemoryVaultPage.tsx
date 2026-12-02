@@ -134,7 +134,7 @@ export default function MemoryVaultPage() {
         </div>
 
         {/* Tab Selector */}
-        <div className="flex gap-2">
+        <div id="vault-collection" className="flex gap-2">
           <button
             onClick={() => setActiveTab('revision')}
             className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors ${
@@ -170,7 +170,7 @@ export default function MemoryVaultPage() {
 
       {/* ── TAB 1: SPACED REPETITION REVISION ── */}
       {activeTab === 'revision' && (
-        <div className="mt-8">
+        <div id="vault-review" className="mt-8">
           {dueConcepts.length === 0 && !manualTopicId ? (
             <div className="rounded-2xl border border-gold/20 bg-deep-charcoal/60 p-10 text-center max-w-2xl mx-auto shadow-2xl">
               <Brain className="w-16 h-16 text-emerald-400 mx-auto mb-4 opacity-90 animate-pulse" />
