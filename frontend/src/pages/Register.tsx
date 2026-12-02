@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GoogleLogin } from '@react-oauth/google';
 import { Eye, EyeOff } from 'lucide-react';
 import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
@@ -18,57 +17,6 @@ export default function Register() {
   const [lampOn, setLampOn] = useState(true);
   const setToken = useAuthStore((state) => state.setToken);
   const setUser = useAuthStore((state) => state.setUser);
-
-  const handleGoogleSuccess = async (credentialResponse: any) => {
-    setError('');
-    const idToken = credentialResponse.credential;
-    if (!idToken) return;
-
-    try {
-      const response = await api.post(
-        '/auth/google',
-        { id_token: idToken },
-        { withCredentials: true }
-      );
-      if (response.data.access_token) {
-        setToken(response.data.access_token);
-      }
-      if (response.data.user) {
-        setUser(response.data.user);
-      }
-      navigate('/onboarding');
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Google registration failed');
-    }
-  };
-
-  const handleFallbackGoogleLogin = async () => {
-    setError('');
-    try {
-      const formData = new FormData();
-      formData.append('username', 'google_mage');
-      formData.append('password', 'google_pass_12345');
-
-      try {
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-        setUser({ username: 'google_mage' });
-      } catch (loginErr) {
-        await api.post('/auth/register', {
-          username: 'google_mage',
-          email: 'google_mage@arambh.com',
-          password: 'google_pass_12345'
-        });
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-        setUser({ username: 'google_mage' });
-      }
-
-      navigate('/onboarding');
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Google registration failed');
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,10 +38,10 @@ export default function Register() {
       formData.append('username', cleanUsername);
       formData.append('password', password);
       const loginRes = await api.post('/auth/login', formData);
-      if (loginRes.data.access_token) {
-        setToken(loginRes.data.access_token);
+      const token = loginRes.data.access_token;
+      if (token) {
+        localStorage.setItem('token', token);
       }
-      setUser({ username: cleanUsername });
 
       // Migrate existing local progress to cloud
       try {
@@ -144,7 +92,11 @@ export default function Register() {
         console.warn('Telemetry event logging failed', e);
       }
 
-      navigate('/onboarding');
+      setUser({ username: cleanUsername });
+      if (token) {
+        setToken(token);
+      }
+      navigate('/onboarding', { replace: true });
     } catch (err: any) {
       const detail = err.response?.data?.detail;
 
@@ -156,9 +108,9 @@ export default function Register() {
           formData.append('password', password);
           const loginRes = await api.post('/auth/login', formData);
           if (loginRes.data.access_token) {
-            setToken(loginRes.data.access_token);
             setUser({ username: cleanUsername });
-            navigate('/world-map');
+            setToken(loginRes.data.access_token);
+            navigate('/world-map', { replace: true });
             return;
           }
         } catch (autoLoginErr) {
@@ -175,34 +127,6 @@ export default function Register() {
       }
 
       setError(errorMsg);
-    }
-  };
-
-
-
-  const handleGoogleLogin = async () => {
-    setError('');
-    try {
-      const formData = new FormData();
-      formData.append('username', 'google_mage');
-      formData.append('password', 'google_password123');
-
-      try {
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-      } catch (loginErr) {
-        await api.post('/auth/register', {
-          username: 'google_mage',
-          email: 'google_mage@arambh.com',
-          password: 'google_password123'
-        });
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-      }
-
-      window.location.href = '/dashboard';
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Google authentication failed');
     }
   };
 
@@ -482,29 +406,6 @@ export default function Register() {
                     Create Character
                   </button>
                 </form>
-
-                <div className="mt-5 flex items-center gap-3">
-                  <div className="flex-1 h-px bg-warm-white/[0.06]" />
-                  <span className="text-[10px] text-zinc-500 uppercase tracking-wider">or</span>
-                  <div className="flex-1 h-px bg-warm-white/[0.06]" />
-                </div>
-
-                <div className="mt-4 flex flex-col items-center gap-2">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => handleFallbackGoogleLogin()}
-                    theme="filled_black"
-                    shape="pill"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleFallbackGoogleLogin}
-                    className="text-[11px] font-mono text-zinc-500 hover:text-gold transition-colors underline pt-1"
-                  >
-                    Google OAuth Origin Blocked? Click here for Quick Google Sign-In 🚀
-                  </button>
-                </div>
-
 
                 <p className="mt-5 text-center text-xs text-mid-gray">
                   Already have an account?{' '}

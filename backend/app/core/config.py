@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = _DEFAULT_SECRET
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    GOOGLE_AUTH_ENABLED: bool = False
     GOOGLE_CLIENT_ID: Optional[str] = None
     GOOGLE_CLIENT_SECRET: Optional[str] = None
     JWT_SECRET: Optional[str] = None

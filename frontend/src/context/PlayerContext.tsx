@@ -3,6 +3,7 @@ import type { PlayerState } from '@/types';
 import { regions } from '@/data/regions';
 import { useProgressionStore } from '@/store/progressionStore';
 import { useRegionStore } from '@/store/regionStore';
+import { useAuthStore } from '@/store/authStore';
 import { ProgressEngine } from '../core/progression/ProgressEngine';
 
 interface PlayerContextType {
@@ -18,13 +19,16 @@ const PlayerContext = createContext<PlayerContextType | null>(null);
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const { stats, fetchProgression, gainXP } = useProgressionStore();
   const { regions: storeRegions, completeLesson: storeCompleteLesson } = useRegionStore();
+  const token = useAuthStore((state) => state.token);
   
   const [sessionXP, setSessionXP] = useState(0);
 
-  // Fetch progression on mount
+  // Fetch progression when authenticated
   useEffect(() => {
-    fetchProgression();
-  }, [fetchProgression]);
+    if (token) {
+      fetchProgression();
+    }
+  }, [token, fetchProgression]);
 
   // Dynamically build the regionProgress map required by PyQuest UI
   const regionProgress: Record<string, { completed: boolean; lessonsCompleted: number; totalLessons: number }> = {};

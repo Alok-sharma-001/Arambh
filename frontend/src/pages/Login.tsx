@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GoogleLogin } from '@react-oauth/google';
 import { Eye, EyeOff } from 'lucide-react';
 import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
@@ -19,72 +18,21 @@ export default function Login() {
   const setToken = useAuthStore((state) => state.setToken);
   const setUser = useAuthStore((state) => state.setUser);
 
-  const handleGoogleSuccess = async (credentialResponse: any) => {
-    setError('');
-    const idToken = credentialResponse.credential;
-    if (!idToken) return;
-
-    try {
-      const response = await api.post(
-        '/auth/google',
-        { id_token: idToken },
-        { withCredentials: true }
-      );
-      if (response.data.access_token) {
-        setToken(response.data.access_token);
-      }
-      if (response.data.user) {
-        setUser(response.data.user);
-      }
-      navigate('/world-map');
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Google authentication failed');
-    }
-  };
-
-  const handleFallbackGoogleLogin = async () => {
-    setError('');
-    try {
-      const formData = new FormData();
-      formData.append('username', 'google_adventurer');
-      formData.append('password', 'google_pass_12345');
-
-      try {
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-        setUser({ username: 'google_adventurer' });
-      } catch (loginErr) {
-        await api.post('/auth/register', {
-          username: 'google_adventurer',
-          email: 'adventurer@arambh.com',
-          password: 'google_pass_12345'
-        });
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-        setUser({ username: 'google_adventurer' });
-      }
-
-      navigate('/world-map');
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Google authentication failed');
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
       const formData = new FormData();
-      formData.append('username', username);
+      formData.append('username', username.trim());
       formData.append('password', password);
 
       const response = await api.post('/auth/login', formData);
-      if (response.data.access_token) {
-        setToken(response.data.access_token);
+      const token = response.data.access_token;
+      if (token) {
+        localStorage.setItem('token', token);
       }
-      setUser({ username });
-      
-      // Pull state from cloud
+
+      // Pull state from cloud before updating reactive auth state
       try {
         const cloudState = await syncApi.pullState();
         if (cloudState.stats) {
@@ -96,36 +44,14 @@ export default function Login() {
       } catch (e) {
         console.warn('Failed to pull state upon login', e);
       }
-      
-      navigate('/world-map');
+
+      setUser({ username: username.trim() });
+      if (token) {
+        setToken(token);
+      }
+      navigate('/world-map', { replace: true });
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Login failed');
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setError('');
-    try {
-      const formData = new FormData();
-      formData.append('username', 'google_mage');
-      formData.append('password', 'google_password123');
-
-      try {
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-      } catch (loginErr) {
-        await api.post('/auth/register', {
-          username: 'google_mage',
-          email: 'google_mage@arambh.com',
-          password: 'google_password123'
-        });
-        const response = await api.post('/auth/login', formData);
-        setToken(response.data.access_token);
-      }
-
-      window.location.href = '/dashboard';
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Google authentication failed');
     }
   };
 
@@ -349,13 +275,13 @@ export default function Login() {
                 <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
                   <div>
                     <label className="block text-[10px] font-semibold uppercase tracking-widest text-mid-gray mb-1.5">
-                      Email address
+                      Username or Email
                     </label>
                     <input
                       type="text"
                       required
                       className="w-full px-4 py-3 bg-black/50 border border-warm-white/10 rounded-lg focus:ring-1 focus:ring-[#FFE8DB] focus:border-[#FFE8DB] text-warm-white text-sm transition-colors placeholder:text-zinc-600"
-                      placeholder="Enter username"
+                      placeholder="Enter username or email"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                     />
@@ -402,28 +328,6 @@ export default function Login() {
                     Sign In
                   </button>
                 </form>
-
-                <div className="mt-5 flex items-center gap-3">
-                  <div className="flex-1 h-px bg-warm-white/[0.06]" />
-                  <span className="text-[10px] text-zinc-500 uppercase tracking-wider">or</span>
-                  <div className="flex-1 h-px bg-warm-white/[0.06]" />
-                </div>
-
-                <div className="mt-4 flex flex-col items-center gap-2">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => handleFallbackGoogleLogin()}
-                    theme="filled_black"
-                    shape="pill"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleFallbackGoogleLogin}
-                    className="text-[11px] font-mono text-zinc-500 hover:text-gold transition-colors underline pt-1"
-                  >
-                    Google OAuth Origin Blocked? Click here for Quick Google Sign-In 🚀
-                  </button>
-                </div>
 
                 <p className="mt-5 text-center text-xs text-mid-gray">
                   Don't have an account?{' '}

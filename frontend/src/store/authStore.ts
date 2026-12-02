@@ -10,11 +10,17 @@ interface AuthState {
 }
 
 const savedToken = localStorage.getItem('token');
-const savedUser = localStorage.getItem('user');
+let parsedSavedUser: any = null;
+try {
+  const rawUser = localStorage.getItem('user');
+  parsedSavedUser = rawUser ? JSON.parse(rawUser) : null;
+} catch {
+  localStorage.removeItem('user');
+}
 
 export const useAuthStore = create<AuthState>((set) => ({
   token: savedToken || null,
-  user: savedUser ? JSON.parse(savedUser) : null,
+  user: parsedSavedUser,
   setToken: (token) => {
     if (token) {
       localStorage.setItem('token', token);

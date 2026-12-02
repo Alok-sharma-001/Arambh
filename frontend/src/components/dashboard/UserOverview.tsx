@@ -48,8 +48,12 @@ export const UserOverview: React.FC = () => {
         >
           <div className="w-full h-full bg-[#0A0A0A] rounded-xl flex items-center justify-center overflow-hidden relative">
             <img 
-              src={`https://api.dicebear.com/7.x/bottts/svg?seed=hero&backgroundColor=transparent`} 
-              alt="Avatar" 
+              src={user?.avatar_url || `https://api.dicebear.com/7.x/bottts/svg?seed=hero&backgroundColor=transparent`} 
+              alt={user?.username || 'Avatar'} 
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = `https://api.dicebear.com/7.x/bottts/svg?seed=hero&backgroundColor=transparent`;
+              }}
               className="w-full h-full object-cover"
             />
           </div>
