@@ -75,6 +75,7 @@ app.add_middleware(
         ]
         if origin.strip()
     ],
+    allow_origin_regex=r"^https://arambh[a-z0-9-]*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

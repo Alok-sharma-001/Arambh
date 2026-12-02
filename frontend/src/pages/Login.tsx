@@ -13,6 +13,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [lampOn, setLampOn] = useState(true);
   const [showForgotModal, setShowForgotModal] = useState(false);
   const setToken = useAuthStore((state) => state.setToken);
@@ -21,6 +22,7 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append('username', username.trim());
@@ -51,7 +53,14 @@ export default function Login() {
       }
       navigate('/world-map', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed');
+      if (!err?.response) {
+        setError('Unable to reach the server. Please wait a few seconds and try again.');
+      } else {
+        const detail = err.response?.data?.detail;
+        setError(typeof detail === 'string' ? detail : 'Login failed');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -323,9 +332,10 @@ export default function Login() {
 
                   <button
                     type="submit"
-                    className="w-full px-4 py-3.5 font-bold text-near-black bg-[#FFE8DB] rounded-lg hover:bg-[#f5d8c8] hover:shadow-gold-glow transition-all duration-300 focus:outline-none uppercase tracking-wider text-sm"
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-3.5 font-bold text-near-black bg-[#FFE8DB] rounded-lg hover:bg-[#f5d8c8] hover:shadow-gold-glow transition-all duration-300 focus:outline-none uppercase tracking-wider text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Sign In
+                    {isSubmitting ? 'Signing In...' : 'Sign In'}
                   </button>
                 </form>
 

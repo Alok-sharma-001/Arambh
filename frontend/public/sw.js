@@ -1,9 +1,7 @@
-const CACHE_NAME = 'arambh-pwa-v2';
+const CACHE_NAME = 'arambh-pwa-v3';
 const LESSON_CACHE = 'arambh-lessons-v1';
 
 const ASSETS_TO_CACHE = [
-  '/',
-  '/index.html',
   '/offline.html',
   '/manifest.json',
   '/icons/icon-192.png',
@@ -54,7 +52,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Standard static assets stale-while-revalidate with offline fallback
+  // 2. Always fetch HTML navigations network-first so deployments take effect immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match('/offline.html'))
+    );
+    return;
+  }
+
+  // 3. Static assets stale-while-revalidate with offline fallback
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
